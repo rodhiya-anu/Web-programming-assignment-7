@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced E-Commerce</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+body{background:#f5f5f5}
+
+header{
+    background:#111;color:#fff;padding:15px;
+    display:flex;justify-content:space-between;align-items:center
+}
+header input{padding:6px;border-radius:5px;border:none}
+
+.products{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:20px;padding:20px
+}
+
+.product{
+    background:#fff;padding:15px;border-radius:10px;text-align:center;
+    box-shadow:0 5px 15px rgba(0,0,0,0.1)
+}
+.product img{width:100%;height:150px;object-fit:cover;border-radius:10px}
+
+button{padding:6px 12px;border:none;background:#00c6ff;color:#fff;border-radius:5px;cursor:pointer}
+
+.cart{
+    position:fixed;top:0;right:-350px;width:350px;height:100%;background:#fff;
+    box-shadow:-5px 0 15px rgba(0,0,0,0.2);padding:20px;transition:0.3s;overflow:auto
+}
+.cart.active{right:0}
+
+.cart-item{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.qty{display:flex;gap:5px}
+
+.checkout{
+    margin-top:20px;padding:10px;background:#4caf50;color:#fff;width:100%
+}
+
+.checkout-page{
+    position:fixed;top:0;left:0;width:100%;height:100%;background:#fff;
+    display:none;flex-direction:column;align-items:center;justify-content:center
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>🛒 ShopEasy</h2>
+    <input type="text" id="search" placeholder="Search products..." oninput="filterProducts()">
+    <div onclick="toggleCart()">Cart (<span id="count">0</span>)</div>
+</header>
+
+<div class="products" id="products"></div>
+
+<div class="cart" id="cart">
+    <h3>Your Cart</h3>
+    <div id="cartItems"></div>
+    <div id="total"></div>
+    <button class="checkout" onclick="checkout()">Checkout</button>
+</div>
+
+<div class="checkout-page" id="checkoutPage">
+    <h2>Checkout</h2>
+    <p>Total Amount: <span id="finalTotal"></span></p>
+    <button onclick="closeCheckout()">Close</button>
+</div>
+
+<script>
+const products=[
+{id:1,name:"Running Shoes",price:1200,img:"https://images.unsplash.com/photo-1528701800489-20be3c1b7d64"},
+{id:2,name:"Smart Watch",price:2500,img:"https://images.unsplash.com/photo-1518441902117-6a9e54f7a3b1"},
+{id:3,name:"Headphones",price:1800,img:"https://images.unsplash.com/photo-1519671482749-fd09be7ccebf"},
+{id:4,name:"T-shirt",price:800,img:"https://images.unsplash.com/photo-1520975916090-3105956dac38"},
+{id:5,name:"Laptop",price:55000,img:"https://images.unsplash.com/photo-1517336714731-489689fd1ca8"},
+{id:6,name:"Backpack",price:1500,img:"https://images.unsplash.com/photo-1504215680853-026ed2a45def"},
+{id:7,name:"Sunglasses",price:900,img:"https://images.unsplash.com/photo-1511499767150-a48a237f0083"},
+{id:8,name:"Camera",price:45000,img:"https://images.unsplash.com/photo-1519183071298-a2962be90b8e"},
+{id:9,name:"Keyboard",price:1200,img:"https://images.unsplash.com/photo-1517336714731-489689fd1ca8"},
+{id:10,name:"Gaming Mouse",price:700,img:"https://images.unsplash.com/photo-1587202372775-e229f172b9d7"}
+];
+
+let cart=JSON.parse(localStorage.getItem("cart"))||[];
+
+function saveCart(){localStorage.setItem("cart",JSON.stringify(cart))}
+
+function displayProducts(list=products){
+    const container=document.getElementById("products");
+    container.innerHTML="";
+    list.forEach(p=>{
+        const div=document.createElement("div");
+        div.classList.add("product");
+        div.innerHTML=`
+            <img src="${p.img}">
+            <h3>${p.name}</h3>
+            <p>₹${p.price}</p>
+            <button onclick="addToCart(${p.id})">Add</button>
+        `;
+        container.appendChild(div);
+    });
+}
+
+function filterProducts(){
+    const val=document.getElementById("search").value.toLowerCase();
+    const filtered=products.filter(p=>p.name.toLowerCase().includes(val));
+    displayProducts(filtered);
+}
+
+function addToCart(id){
+    const item=cart.find(i=>i.id===id);
+    if(item) item.qty++;
+    else{
+        const product=products.find(p=>p.id===id);
+        cart.push({...product,qty:1});
+    }
+    saveCart();updateCart();
+}
+
+function updateCart(){
+    const items=document.getElementById("cartItems");
+    const count=document.getElementById("count");
+    const totalEl=document.getElementById("total");
+    items.innerHTML="";
+    let total=0;
+
+    cart.forEach((item,i)=>{
+        total+=item.price*item.qty;
+        const div=document.createElement("div");
+        div.classList.add("cart-item");
+        div.innerHTML=`
+            ${item.name}
+            <div class="qty">
+                <button onclick="changeQty(${i},-1)">-</button>
+                ${item.qty}
+                <button onclick="changeQty(${i},1)">+</button>
+            </div>
+        `;
+        items.appendChild(div);
+    });
+
+    count.innerText=cart.length;
+    totalEl.innerText="Total: ₹"+total;
+}
+
+function changeQty(i,val){
+    cart[i].qty+=val;
+    if(cart[i].qty<=0) cart.splice(i,1);
+    saveCart();updateCart();
+}
+
+function toggleCart(){document.getElementById("cart").classList.toggle("active")}
+
+function checkout(){
+    let total=cart.reduce((sum,i)=>sum+i.price*i.qty,0);
+    document.getElementById("checkoutPage").style.display="flex";
+    document.getElementById("finalTotal").innerText="₹"+total;
+}
+
+function closeCheckout(){document.getElementById("checkoutPage").style.display="none"}
+
+updateCart();displayProducts();
+</script>
+
+</body>
+</html>
